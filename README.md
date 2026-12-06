@@ -7,13 +7,19 @@ Dollar Converter file.
 - `GET /rates` → `{"interbank": 276.35, "buying": 277.55, "selling": 280.90,
   "m2m": 276.3531, "source": "investify.pk (SBP rate)",
   "source_url": "https://www.investify.pk/dollar-rate-in-pakistan",
-  "updated_at": "2026-12-04", "checked_at": "2026-12-05T10:50:00+00:00",
+  "updated_at": "2026-12-04", "first_seen_at": "2026-12-04T23:54:00+05:00",
+  "checked_at": "2026-12-05T10:50:00+00:00",
   "stale": false}`
   - `interbank` = SBP M2M rate rounded to 2 decimals.
   - `buying` = interbank + 1.20, `selling` = interbank + 4.55 (the
     open-market spread observed on 5 Dec 2026).
   - `source` / `source_url` always say which source supplied the value.
   - `updated_at` = the date the published rate last changed.
+    `first_seen_at` = when the backend first saw that date (full
+    timestamp). The sources only publish a date, so for the 4 Dec rate
+    this is SBP's usual evening publish time (23:54 PKT); when a new
+    rate date appears, it is the real time the backend first observed
+    it. The converter shows this as the rate's update time.
     `checked_at` = when the backend last checked a live source.
     `stale` = true when the value comes from cache/snapshot because
     every live source failed.

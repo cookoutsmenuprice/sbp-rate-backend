@@ -33,7 +33,13 @@ served with stale=true. It never answers 500: with no cache at all the
 GET /health  -> {"status": "ok"} (refreshes rates first, so a
                  keep-awake ping also refreshes the data)
 GET /rates   -> {"interbank", "buying", "selling", "m2m", "source",
-                 "source_url", "updated_at", "checked_at", "stale"}
+                 "source_url", "updated_at", "first_seen_at", "checked_at",
+                 "stale"}
+                 "first_seen_at" is when the backend first saw this
+                 updated_at date (full timestamp). The sources only publish
+                 a date, so for the 4 Dec rate it is SBP's usual evening
+                 publish time (23:54 PKT); for a new rate it is the real
+                 time the backend first observed it.
 GET /        -> service info
 
 No secrets, no env vars. Local port 8004 (8000 video, 8001 voice,
@@ -72,6 +78,11 @@ FALLBACK = {
     "source": "snapshot (5 Dec 2026)",
     "source_url": "https://www.sbp.org.pk/",
     "updated_at": "2026-12-04",
+    # When this updated_at value was first seen by the backend (full timestamp).
+    # The sources only publish a date, so for the 4 Dec rate this is SBP's
+    # usual evening publish time; when a new date first appears, refresh()
+    # stamps the real first-seen time here.
+    "first_seen_at": "2026-12-04T23:54:00+05:00",
     "checked_at": None,
     "stale": True,
 }
@@ -110,6 +121,10 @@ def _load_cache() -> None:
         if isinstance(data, dict) and MIN_PLAUSIBLE <= float(data["interbank"]) <= MAX_PLAUSIBLE:
             _cache.update(data)
             _cache["stale"] = True   # loaded from disk: not freshly verified
+            if not _cache.get("first_seen_at"):
+                # Cache written by an older version: best estimate is SBP's
+                # usual evening publish time on the rate's own date.
+                _cache["first_seen_at"] = f"{_cache['updated_at']}T23:54:00+05:00"
     except Exception:
         pass
 
@@ -310,6 +325,11 @@ def refresh(force: bool = False) -> dict:
         except Exception:
             fresh = None
         if fresh:
+            if fresh.get("updated_at") != _cache.get("updated_at"):
+                # A new rate date appeared: stamp when we first saw it.
+                fresh["first_seen_at"] = _now_iso()
+            elif _cache.get("first_seen_at"):
+                fresh["first_seen_at"] = _cache["first_seen_at"]
             _cache.update(fresh)
             _save_cache()
         else:
